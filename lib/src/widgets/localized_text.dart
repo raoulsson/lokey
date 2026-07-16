@@ -176,7 +176,11 @@ class LocalizedText extends StatelessWidget {
     Widget result = RichText(
       textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
       // RichText uses Directionality.of to obtain a default if this is null.
-      textDirection: textDirection ?? localizations?.textDirection,
+      // Use configuredTextDirection (nullable) rather than textDirection (which
+      // always resolves to LTR) so that when the translations don't declare a
+      // direction we fall through to the ambient Directionality instead of
+      // forcing LTR inside an RTL context.
+      textDirection: textDirection ?? localizations?.configuredTextDirection,
       // RichText uses Localizations.localeOf to obtain a default if this is null
       locale: locale ?? localizations?.locale,
       softWrap: softWrap ?? defaultTextStyle.softWrap,
@@ -195,7 +199,7 @@ class LocalizedText extends StatelessWidget {
       result = SelectableText.rich(
         effectiveTextSpan,
         textAlign: textAlign ?? defaultTextStyle.textAlign ?? TextAlign.start,
-        textDirection: textDirection ?? localizations?.textDirection,
+        textDirection: textDirection ?? localizations?.configuredTextDirection,
         textScaler: textScaler ?? MediaQuery.textScalerOf(context),
         maxLines: maxLines ?? defaultTextStyle.maxLines,
         strutStyle: strutStyle,

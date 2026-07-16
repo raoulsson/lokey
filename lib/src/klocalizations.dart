@@ -1,28 +1,33 @@
 import 'package:flutter/widgets.dart';
 import 'package:klocalizations_flutter/klocalizations_flutter.dart';
-import 'package:klocalizations_flutter/src/klocalizations_loader.dart';
 import 'package:klocalizations_flutter/src/utils.dart';
 
 /// This is the clase you will use to setup and consume localizations, refer to the [README]() for more detailed info.
 class KLocalizations extends ChangeNotifier {
   /// Wraps [child] in a [KLocalizationsScope] exposing a [KLocalizations]
   /// instance, retrievable via [KLocalizations.of].
+  ///
+  /// The instance is created once and kept for the lifetime of this subtree
+  /// (via an internal [StatefulWidget]) and disposed with it, so an ancestor
+  /// rebuild does not silently reset the current locale or drop the loaded
+  /// strings. Manage the instance yourself with [KLocalizationsScope] directly
+  /// if you need to (e.g. hold it in a Riverpod provider).
   static Widget asChangeNotifier({
     required List<Locale> supportedLocales,
     required Locale locale,
     required Locale defaultLocale,
     String? localizationsAssetsPath,
+    bool throwOnMissingTranslation = false,
     Widget? child,
     KLocalizationsLoader? loader,
   }) {
-    return KLocalizationsScope(
-      notifier: KLocalizations(
-        locale: locale,
-        defaultLocale: defaultLocale,
-        supportedLocales: supportedLocales,
-        localizationsAssetsPath: localizationsAssetsPath ?? 'assets/translations',
-        loader: loader,
-      ),
+    return _KLocalizationsProvider(
+      locale: locale,
+      defaultLocale: defaultLocale,
+      supportedLocales: supportedLocales,
+      localizationsAssetsPath: localizationsAssetsPath ?? 'assets/translations',
+      throwOnMissingTranslation: throwOnMissingTranslation,
+      loader: loader,
       child: child ?? const SizedBox.shrink(),
     );
   }
@@ -80,25 +85,37 @@ class KLocalizations extends ChangeNotifier {
   Locale get locale => _locale;
 
   /// Returns the delegate for [KLocalizations]
-  get delegate {
+  KLocalizationsDelegate get delegate {
     _delegate ??= KLocalizationsDelegate(this);
-    return _delegate;
+    return _delegate!;
   }
 
   /// Returns the supported locale names
-  get supportedLocaleNames => supportedLocales.map((locale) => locale.languageCode);
+  Iterable<String> get supportedLocaleNames => supportedLocales.map((locale) => locale.languageCode);
 
-  /// Returns [TextDirection] for the current locale if specified, otherwise returns [TextDirection.ltr].
+  /// The text direction explicitly declared via `_config.textDirection` in the
+  /// loaded translations, or `null` when none is declared (or nothing is
+  /// loaded yet).
   ///
-  /// Reads the optional `_config.textDirection` key directly from the loaded
-  /// strings rather than through [translate], so it is never subject to
-  /// [throwOnMissingTranslation]: an internal config probe must not throw just
-  /// because a translation file omits the (optional) `_config` block, and it
-  /// must be safe to call before the first [load] when nothing is loaded yet.
-  TextDirection get textDirection {
-    final localeConfigDirection = getValueFromPath('_config.textDirection', _localizedStrings);
-    return localeConfigDirection == 'rtl' ? TextDirection.rtl : TextDirection.ltr;
+  /// Read directly from the loaded strings rather than through [translate], so
+  /// it is never subject to [throwOnMissingTranslation]. Prefer this over
+  /// [textDirection] when an unspecified direction should fall through to the
+  /// ambient [Directionality] instead of defaulting to LTR.
+  TextDirection? get configuredTextDirection {
+    switch (getValueFromPath('_config.textDirection', _localizedStrings)) {
+      case 'rtl':
+        return TextDirection.rtl;
+      case 'ltr':
+        return TextDirection.ltr;
+      default:
+        return null;
+    }
   }
+
+  /// Returns [TextDirection] for the current locale if specified via
+  /// `_config.textDirection`, otherwise [TextDirection.ltr]. Never throws and
+  /// is safe to call before the first [load].
+  TextDirection get textDirection => configuredTextDirection ?? TextDirection.ltr;
 
   /// Searches for a given [languageCode] in the list of [supportedLocales], if there is a match the [Locale] is returned.
   /// Oherwise [orElse] is called if provided. If [orElse] is not provided, default value will be the first supported locale.
@@ -170,9 +187,28 @@ class KLocalizations extends ChangeNotifier {
     return translation ?? key;
   }
 
-  /// Loads translations for current locale
+  /// Monotonically increasing token identifying the most recent [load] call, so
+  /// a slow load that finishes after a newer one cannot overwrite the newer
+  /// result.
+  int _loadGeneration = 0;
+
+  /// Loads translations for the current locale.
+  ///
+  /// If the current locale fails to load (missing asset file, a network error
+  /// in a custom loader, or malformed JSON) it falls back to [defaultLocale] so
+  /// the subtree still receives strings — unless it is [defaultLocale] itself
+  /// that failed, in which case the error propagates. Returns `false` (without
+  /// touching the strings) if a newer [load] superseded this one while awaiting.
   Future<bool> load() async {
-    var jsonMap = await _loader.loadMapForLocale(locale);
+    final generation = ++_loadGeneration;
+    Map<String, dynamic> jsonMap;
+    try {
+      jsonMap = await _loader.loadMapForLocale(locale);
+    } catch (_) {
+      if (locale == defaultLocale) rethrow;
+      jsonMap = await _loader.loadMapForLocale(defaultLocale);
+    }
+    if (generation != _loadGeneration) return false;
     _localizedStrings = jsonMap.map(_mapEntry);
     return true;
   }
@@ -198,4 +234,57 @@ class KLocalizationsScope extends InheritedNotifier<KLocalizations> {
     required KLocalizations super.notifier,
     required super.child,
   });
+}
+
+/// Owns a single [KLocalizations] instance for the lifetime of its subtree and
+/// exposes it via [KLocalizationsScope]. Backs [KLocalizations.asChangeNotifier]
+/// so that an ancestor rebuild does not construct a fresh instance (which would
+/// discard the current locale and loaded strings). The instance is disposed
+/// with the widget.
+class _KLocalizationsProvider extends StatefulWidget {
+  final List<Locale> supportedLocales;
+  final Locale locale;
+  final Locale defaultLocale;
+  final String localizationsAssetsPath;
+  final bool throwOnMissingTranslation;
+  final KLocalizationsLoader? loader;
+  final Widget child;
+
+  const _KLocalizationsProvider({
+    required this.supportedLocales,
+    required this.locale,
+    required this.defaultLocale,
+    required this.localizationsAssetsPath,
+    required this.throwOnMissingTranslation,
+    required this.loader,
+    required this.child,
+  });
+
+  @override
+  State<_KLocalizationsProvider> createState() => _KLocalizationsProviderState();
+}
+
+class _KLocalizationsProviderState extends State<_KLocalizationsProvider> {
+  late final KLocalizations _localizations = KLocalizations(
+    locale: widget.locale,
+    defaultLocale: widget.defaultLocale,
+    supportedLocales: widget.supportedLocales,
+    localizationsAssetsPath: widget.localizationsAssetsPath,
+    throwOnMissingTranslation: widget.throwOnMissingTranslation,
+    loader: widget.loader,
+  );
+
+  @override
+  void dispose() {
+    _localizations.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KLocalizationsScope(
+      notifier: _localizations,
+      child: widget.child,
+    );
+  }
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:klocalizations_flutter/src/klocalizations.dart';
@@ -130,6 +131,59 @@ void main() {
       expect(stringsAtNotify, 'Hola');
     });
   });
+
+  group('configuredTextDirection', () {
+    test('is null when _config is absent, ltr fallback via textDirection', () async {
+      final kl = KLocalizations(
+        locale: const Locale('en'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        loader: TestLoader({'simple': 'Hello'}),
+      );
+      await kl.load();
+      expect(kl.configuredTextDirection, isNull);
+      expect(kl.textDirection, TextDirection.ltr);
+    });
+  });
+
+  group('load', () {
+    test('falls back to defaultLocale when the current locale fails', () async {
+      final kl = KLocalizations(
+        locale: const Locale('xx'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('xx')],
+        loader: _PerLocaleLoader({
+          const Locale('en'): {'greeting': 'Hello'},
+          // 'xx' intentionally absent -> loader throws for it.
+        }),
+      );
+      await kl.load();
+      expect(kl.translate('greeting'), 'Hello');
+    });
+
+    test('a superseded slow load does not overwrite a newer one', () async {
+      final loader = _ControllableLoader();
+      final kl = KLocalizations(
+        locale: const Locale('en'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('es')],
+        loader: loader,
+      );
+
+      // Start a slow load for en, then a fast load for es that completes first.
+      kl.setLocale(const Locale('en'), silent: true);
+      final slow = kl.load();
+      kl.setLocale(const Locale('es'), silent: true);
+      final fast = kl.load();
+
+      loader.complete(const Locale('es'), {'greeting': 'Hola'});
+      expect(await fast, isTrue);
+      loader.complete(const Locale('en'), {'greeting': 'Hello'});
+      expect(await slow, isFalse); // superseded
+
+      expect(kl.translate('greeting'), 'Hola');
+    });
+  });
 }
 
 class _PerLocaleLoader extends KLocalizationsLoader {
@@ -137,6 +191,26 @@ class _PerLocaleLoader extends KLocalizationsLoader {
   _PerLocaleLoader(this.byLocale);
 
   @override
-  Future<Map<String, dynamic>> loadMapForLocale(Locale locale) async =>
-      byLocale[locale] ?? <String, dynamic>{};
+  Future<Map<String, dynamic>> loadMapForLocale(Locale locale) async {
+    final data = byLocale[locale];
+    if (data == null) throw StateError('no data for $locale');
+    return data;
+  }
+}
+
+/// A loader whose per-locale futures complete only when [complete] is called,
+/// so a test can force out-of-order completion.
+class _ControllableLoader extends KLocalizationsLoader {
+  final Map<Locale, Completer<Map<String, dynamic>>> _pending = {};
+
+  @override
+  Future<Map<String, dynamic>> loadMapForLocale(Locale locale) {
+    final completer = Completer<Map<String, dynamic>>();
+    _pending[locale] = completer;
+    return completer.future;
+  }
+
+  void complete(Locale locale, Map<String, dynamic> data) {
+    _pending.remove(locale)!.complete(data);
+  }
 }

@@ -15,8 +15,19 @@ class LanguageSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // DropdownButton asserts that `value` equals exactly one item. A
+    // platform-resolved locale like Locale('en', 'US') is not == Locale('en'),
+    // so resolve to the supported entry sharing the languageCode to avoid the
+    // framework assertion when a country-variant locale is passed in.
+    final selected = supportedLocales.firstWhere(
+      (l) => l == locale,
+      orElse: () => supportedLocales.firstWhere(
+        (l) => l.languageCode == locale.languageCode,
+        orElse: () => supportedLocales.first,
+      ),
+    );
     return DropdownButton<Locale>(
-      value: locale,
+      value: selected,
       icon: const Icon(Icons.arrow_downward),
       iconSize: 24,
       elevation: 16,

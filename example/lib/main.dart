@@ -27,14 +27,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final klocalizations = KLocalizations.of(context);
+    final klocalizations = KLocalizations.of(context)!;
 
     return MaterialApp(
       title: 'Flutter Demo',
-      locale: klocalizations?.locale,
-      supportedLocales: klocalizations?.supportedLocales ?? [],
+      locale: klocalizations.locale,
+      supportedLocales: klocalizations.supportedLocales,
       localizationsDelegates: [
-        klocalizations?.delegate,
+        klocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate
