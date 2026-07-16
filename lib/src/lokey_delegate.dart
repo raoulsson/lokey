@@ -1,12 +1,12 @@
 import 'package:flutter/widgets.dart';
-import 'package:klocalizations_flutter/src/klocalizations.dart';
+import 'package:lokey/src/lokey.dart';
 
-class KLocalizationsDelegate extends LocalizationsDelegate<KLocalizations> {
-  KLocalizations localizations;
-  KLocalizationsDelegate(this.localizations);
+class LokeyDelegate extends LocalizationsDelegate<Lokey> {
+  Lokey localizations;
+  LokeyDelegate(this.localizations);
 
   @override
-  Future<KLocalizations> load(Locale locale) async {
+  Future<Lokey> load(Locale locale) async {
     // Silent: this runs inside Flutter's Localizations resolution (during
     // build), so notifying listeners here would be a notify-during-build.
     await localizations.setLocaleAndReload(locale, silent: true);
@@ -19,6 +19,6 @@ class KLocalizationsDelegate extends LocalizationsDelegate<KLocalizations> {
   }
 
   @override
-  bool shouldReload(covariant LocalizationsDelegate<KLocalizations> old) =>
+  bool shouldReload(covariant LocalizationsDelegate<Lokey> old) =>
       false;
 }

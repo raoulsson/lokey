@@ -30,7 +30,7 @@ dependencies:
   flutter:
     sdk: flutter
   http:
-  klocalizations_flutter:
+  lokey:
     path: ../
 
 

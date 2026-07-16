@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import 'package:klocalizations_flutter/klocalizations_flutter.dart';
+import 'package:lokey/lokey.dart';
 
-/// The same as [Text] but with some localization utilities provided by [KLocalizations].
+/// The same as [Text] but with some localization utilities provided by [Lokey].
 /// This widget translates the given [text] and [semanticsLabel], it also applies interpolation if [params] is not null.
 class LocalizedText extends StatelessWidget {
   /// Text to be localized
@@ -150,7 +150,7 @@ class LocalizedText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = KLocalizations.of(context);
+    final localizations = Lokey.of(context);
     final defaultTextStyle = DefaultTextStyle.of(context);
     TextStyle? effectiveTextStyle = style;
 

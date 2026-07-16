@@ -2,18 +2,18 @@ import 'package:flutter/widgets.dart';
 // Hide intl's own TextDirection so it doesn't shadow dart:ui's (used by our
 // textDirection getters and by Flutter widgets).
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:klocalizations_flutter/klocalizations_flutter.dart';
-import 'package:klocalizations_flutter/src/utils.dart';
+import 'package:lokey/lokey.dart';
+import 'package:lokey/src/utils.dart';
 
 /// This is the clase you will use to setup and consume localizations, refer to the [README]() for more detailed info.
-class KLocalizations extends ChangeNotifier {
-  /// Wraps [child] in a [KLocalizationsScope] exposing a [KLocalizations]
-  /// instance, retrievable via [KLocalizations.of].
+class Lokey extends ChangeNotifier {
+  /// Wraps [child] in a [LokeyScope] exposing a [Lokey]
+  /// instance, retrievable via [Lokey.of].
   ///
   /// The instance is created once and kept for the lifetime of this subtree
   /// (via an internal [StatefulWidget]) and disposed with it, so an ancestor
   /// rebuild does not silently reset the current locale or drop the loaded
-  /// strings. Manage the instance yourself with [KLocalizationsScope] directly
+  /// strings. Manage the instance yourself with [LokeyScope] directly
   /// if you need to (e.g. hold it in a Riverpod provider).
   static Widget asChangeNotifier({
     required List<Locale> supportedLocales,
@@ -24,9 +24,9 @@ class KLocalizations extends ChangeNotifier {
     bool fallbackToDefaultLocale = false,
     void Function(String key, Locale locale)? onMissingTranslation,
     Widget? child,
-    KLocalizationsLoader? loader,
+    LokeyLoader? loader,
   }) {
-    return _KLocalizationsProvider(
+    return _LokeyProvider(
       locale: locale,
       defaultLocale: defaultLocale,
       supportedLocales: supportedLocales,
@@ -39,25 +39,25 @@ class KLocalizations extends ChangeNotifier {
     );
   }
 
-  /// Obtains the nearest [KLocalizations] up its widget tree and returns its value.
+  /// Obtains the nearest [Lokey] up its widget tree and returns its value.
   ///
   /// When [listen] is true (the default) the calling widget is registered as a
   /// dependent and rebuilds whenever the localization changes. When [listen] is
   /// false the value is looked up without creating a dependency, which is what
   /// you want in `initState`, constructors, or event callbacks where depending
   /// on an inherited widget is illegal or unwanted.
-  static KLocalizations? of(BuildContext context, {bool listen = true}) {
+  static Lokey? of(BuildContext context, {bool listen = true}) {
     if (listen) {
       return context
-          .dependOnInheritedWidgetOfExactType<KLocalizationsScope>()
+          .dependOnInheritedWidgetOfExactType<LokeyScope>()
           ?.notifier;
     }
     return context
-        .getInheritedWidgetOfExactType<KLocalizationsScope>()
+        .getInheritedWidgetOfExactType<LokeyScope>()
         ?.notifier;
   }
 
-  KLocalizations({
+  Lokey({
     required Locale locale,
     required this.defaultLocale,
     required this.supportedLocales,
@@ -65,9 +65,9 @@ class KLocalizations extends ChangeNotifier {
     this.throwOnMissingTranslation = false,
     this.fallbackToDefaultLocale = false,
     this.onMissingTranslation,
-    KLocalizationsLoader? loader,
+    LokeyLoader? loader,
   })  : _locale = locale,
-        _loader = loader ?? KLocalizationsLoaderJson(assetPath: localizationsAssetsPath),
+        _loader = loader ?? LokeyLoaderJson(assetPath: localizationsAssetsPath),
         assert(supportedLocales.isNotEmpty, 'At least a locale must be provided');
 
   /// Defines the default locale
@@ -79,7 +79,7 @@ class KLocalizations extends ChangeNotifier {
   /// List of available locales, can be used by [localeResolutionCallback], to determine whether a locale is supported or not
   final List<Locale> supportedLocales;
 
-  /// Tells [KLocalizations] whether to throw an exception if a translation is missing, `false` by default.
+  /// Tells [Lokey] whether to throw an exception if a translation is missing, `false` by default.
   final bool throwOnMissingTranslation;
 
   /// When `true`, a key that is missing in the current locale is looked up in
@@ -98,7 +98,7 @@ class KLocalizations extends ChangeNotifier {
   /// Defines the current locale that is being used in the App
   Locale _locale;
 
-  KLocalizationsDelegate? _delegate;
+  LokeyDelegate? _delegate;
 
   Map<String, dynamic> _localizedStrings = <String, dynamic>{};
 
@@ -108,7 +108,7 @@ class KLocalizations extends ChangeNotifier {
 
   final Set<String> _missingKeys = <String>{};
 
-  final KLocalizationsLoader _loader;
+  final LokeyLoader _loader;
 
   Locale get locale => _locale;
 
@@ -116,9 +116,9 @@ class KLocalizations extends ChangeNotifier {
   /// run. Useful for auditing translation coverage. Unmodifiable.
   Set<String> get missingKeys => Set.unmodifiable(_missingKeys);
 
-  /// Returns the delegate for [KLocalizations]
-  KLocalizationsDelegate get delegate {
-    _delegate ??= KLocalizationsDelegate(this);
+  /// Returns the delegate for [Lokey]
+  LokeyDelegate get delegate {
+    _delegate ??= LokeyDelegate(this);
     return _delegate!;
   }
 
@@ -369,23 +369,23 @@ class MissingTranslationException implements Exception {
       'Key "$key" is not a string or is missing, make sure keys point to a string.';
 }
 
-/// Inherited widget that exposes a [KLocalizations] instance to its descendants
+/// Inherited widget that exposes a [Lokey] instance to its descendants
 /// and rebuilds them whenever the localization changes. Replaces the previous
 /// `provider`-based mechanism with Flutter's built-in [InheritedNotifier].
-class KLocalizationsScope extends InheritedNotifier<KLocalizations> {
-  const KLocalizationsScope({
+class LokeyScope extends InheritedNotifier<Lokey> {
+  const LokeyScope({
     super.key,
-    required KLocalizations super.notifier,
+    required Lokey super.notifier,
     required super.child,
   });
 }
 
-/// Owns a single [KLocalizations] instance for the lifetime of its subtree and
-/// exposes it via [KLocalizationsScope]. Backs [KLocalizations.asChangeNotifier]
+/// Owns a single [Lokey] instance for the lifetime of its subtree and
+/// exposes it via [LokeyScope]. Backs [Lokey.asChangeNotifier]
 /// so that an ancestor rebuild does not construct a fresh instance (which would
 /// discard the current locale and loaded strings). The instance is disposed
 /// with the widget.
-class _KLocalizationsProvider extends StatefulWidget {
+class _LokeyProvider extends StatefulWidget {
   final List<Locale> supportedLocales;
   final Locale locale;
   final Locale defaultLocale;
@@ -393,10 +393,10 @@ class _KLocalizationsProvider extends StatefulWidget {
   final bool throwOnMissingTranslation;
   final bool fallbackToDefaultLocale;
   final void Function(String key, Locale locale)? onMissingTranslation;
-  final KLocalizationsLoader? loader;
+  final LokeyLoader? loader;
   final Widget child;
 
-  const _KLocalizationsProvider({
+  const _LokeyProvider({
     required this.supportedLocales,
     required this.locale,
     required this.defaultLocale,
@@ -409,11 +409,11 @@ class _KLocalizationsProvider extends StatefulWidget {
   });
 
   @override
-  State<_KLocalizationsProvider> createState() => _KLocalizationsProviderState();
+  State<_LokeyProvider> createState() => _LokeyProviderState();
 }
 
-class _KLocalizationsProviderState extends State<_KLocalizationsProvider> {
-  late final KLocalizations _localizations = KLocalizations(
+class _LokeyProviderState extends State<_LokeyProvider> {
+  late final Lokey _localizations = Lokey(
     locale: widget.locale,
     defaultLocale: widget.defaultLocale,
     supportedLocales: widget.supportedLocales,
@@ -432,7 +432,7 @@ class _KLocalizationsProviderState extends State<_KLocalizationsProvider> {
 
   @override
   Widget build(BuildContext context) {
-    return KLocalizationsScope(
+    return LokeyScope(
       notifier: _localizations,
       child: widget.child,
     );

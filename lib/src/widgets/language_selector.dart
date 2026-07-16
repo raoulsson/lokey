@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:klocalizations_flutter/klocalizations_flutter.dart';
+import 'package:lokey/lokey.dart';
 
 class LanguageSelector extends StatelessWidget {
   final Locale locale;

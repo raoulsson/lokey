@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:klocalizations_flutter/src/klocalizations.dart';
-import 'package:klocalizations_flutter/src/klocalizations_loader.dart';
+import 'package:lokey/src/lokey.dart';
+import 'package:lokey/src/lokey_loader.dart';
 
 /// A test loader that returns a fixed map instead of loading from assets.
-class TestLoader extends KLocalizationsLoader {
+class TestLoader extends LokeyLoader {
   final Map<String, dynamic> data;
   TestLoader(this.data);
 
@@ -15,10 +15,10 @@ class TestLoader extends KLocalizationsLoader {
 
 void main() {
   group('translate', () {
-    late KLocalizations kl;
+    late Lokey kl;
 
     setUp(() async {
-      kl = KLocalizations(
+      kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -76,7 +76,7 @@ void main() {
 
   group('textDirection', () {
     test('falls back to ltr without _config, even in strict mode', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -88,7 +88,7 @@ void main() {
     });
 
     test('reads rtl from _config', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('ar'),
         defaultLocale: const Locale('ar'),
         supportedLocales: const [Locale('ar')],
@@ -103,7 +103,7 @@ void main() {
 
   group('setLocaleAndReload', () {
     test('loads new strings before notifying, and notifies once', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('es')],
@@ -133,9 +133,9 @@ void main() {
   });
 
   group('translatePlural', () {
-    late KLocalizations kl;
+    late Lokey kl;
     setUp(() async {
-      kl = KLocalizations(
+      kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -159,7 +159,7 @@ void main() {
 
   group('translateSelect', () {
     test('selects by choice with other fallback', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -175,7 +175,7 @@ void main() {
 
   group('fallbackToDefaultLocale', () {
     test('per-key fallback to default when current locale lacks the key', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('es'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('es')],
@@ -191,7 +191,7 @@ void main() {
     });
 
     test('off by default: missing key returns the key', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('es'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('es')],
@@ -208,7 +208,7 @@ void main() {
   group('missing-key hook', () {
     test('records missingKeys and invokes onMissingTranslation', () async {
       final seen = <String>[];
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -226,7 +226,7 @@ void main() {
 
   group('formatting', () {
     test('formatNumber/formatCurrency use the current locale', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en', 'US'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -240,7 +240,7 @@ void main() {
 
   group('configuredTextDirection', () {
     test('is null when _config is absent, ltr fallback via textDirection', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
@@ -254,7 +254,7 @@ void main() {
 
   group('load', () {
     test('falls back to defaultLocale when the current locale fails', () async {
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('xx'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('xx')],
@@ -269,7 +269,7 @@ void main() {
 
     test('a superseded slow load does not overwrite a newer one', () async {
       final loader = _ControllableLoader();
-      final kl = KLocalizations(
+      final kl = Lokey(
         locale: const Locale('en'),
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en'), Locale('es')],
@@ -292,7 +292,7 @@ void main() {
   });
 }
 
-class _PerLocaleLoader extends KLocalizationsLoader {
+class _PerLocaleLoader extends LokeyLoader {
   final Map<Locale, Map<String, dynamic>> byLocale;
   _PerLocaleLoader(this.byLocale);
 
@@ -306,7 +306,7 @@ class _PerLocaleLoader extends KLocalizationsLoader {
 
 /// A loader whose per-locale futures complete only when [complete] is called,
 /// so a test can force out-of-order completion.
-class _ControllableLoader extends KLocalizationsLoader {
+class _ControllableLoader extends LokeyLoader {
   final Map<Locale, Completer<Map<String, dynamic>>> _pending = {};
 
   @override

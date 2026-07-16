@@ -4,9 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-A Flutter package that wraps `flutter_localizations` with convenience features: dot-notation nested key access, `{{param}}` interpolation, pluggable translation loaders, and reactive locale switching. State is exposed via Flutter's built-in `InheritedNotifier` (`KLocalizationsScope`) — there is no `provider` (or any other non-SDK) dependency.
+A Flutter package that wraps `flutter_localizations` with convenience features: dot-notation nested key access, `{{param}}` interpolation, pluggable translation loaders, and reactive locale switching. State is exposed via Flutter's built-in `InheritedNotifier` (`LokeyScope`) — there is no `provider` (or any other non-SDK) dependency.
 
-Published on pub.dev as `klocalizations_flutter` (v1.6.0). This is a library, not an application. It is a maintained spin-off of `nombrekeff/klocalizations_flutter`; consumed by the sibling apps `gemma_http_app_2` and `lazy_language_dog` (each subclasses `KLocalizations` in a local `KLocalizationsProxy`). Client apps pin a git tag (e.g. `ref: 1.5.0`), so a release is: bump `pubspec.yaml` version + CHANGELOG, commit on `main`, `git tag <version>`, push both.
+Package name `lokey` (v1.6.0), repo `github.com/raoulsson/lokey` (default branch `master`). This is a library, not an application. It was renamed from `klocalizations_flutter` at 1.6.0 and is itself a maintained spin-off of `nombrekeff/klocalizations_flutter` (keep that attribution in README/CHANGELOG; do not rename references to the original). Consumed by the sibling apps `gemma_http_app_2` and `lazy_language_dog` (each subclasses `Lokey` in a local `LokeyProxy`). Client apps pin a git tag (e.g. `ref: 1.6.0`), so a release is: bump `pubspec.yaml` version + CHANGELOG, commit on `master`, `git tag <version>`, push both. Not yet on pub.dev under the `lokey` name.
 
 ## Build & Test Commands
 
@@ -18,7 +18,7 @@ flutter pub get
 flutter test
 
 # Run a single test file
-flutter test test/klocalizations_flutter_test.dart
+flutter test test/lokey_test.dart
 
 # Analyze code (lint)
 flutter analyze
@@ -29,11 +29,11 @@ cd example && flutter run
 
 ## Architecture
 
-**Entry point**: `lib/klocalizations_flutter.dart` — public API facade that re-exports all public classes plus key Flutter localization globals (`GlobalMaterialLocalizations`, etc.).
+**Entry point**: `lib/lokey.dart` — public API facade that re-exports all public classes plus key Flutter localization globals (`GlobalMaterialLocalizations`, etc.).
 
-**Core class**: `KLocalizations` (`lib/src/klocalizations.dart`)
-- Extends `ChangeNotifier`; exposed to the tree via `KLocalizationsScope` (an `InheritedNotifier<KLocalizations>`, defined in the same file). `KLocalizations.asChangeNotifier()` wraps the child in a private `_KLocalizationsProvider` `StatefulWidget` that owns one instance for the subtree's lifetime and disposes it — do NOT construct the instance inline per build.
-- Retrieved via `KLocalizations.of(context, {listen = true})`: `listen: true` uses `dependOnInheritedWidgetOfExactType` (registers a dependency); `listen: false` uses `getInheritedWidgetOfExactType` (no dependency — legal in `initState`/callbacks). Returns nullable.
+**Core class**: `Lokey` (`lib/src/lokey.dart`)
+- Extends `ChangeNotifier`; exposed to the tree via `LokeyScope` (an `InheritedNotifier<Lokey>`, defined in the same file). `Lokey.asChangeNotifier()` wraps the child in a private `_LokeyProvider` `StatefulWidget` that owns one instance for the subtree's lifetime and disposes it — do NOT construct the instance inline per build.
+- Retrieved via `Lokey.of(context, {listen = true})`: `listen: true` uses `dependOnInheritedWidgetOfExactType` (registers a dependency); `listen: false` uses `getInheritedWidgetOfExactType` (no dependency — legal in `initState`/callbacks). Returns nullable.
 - Holds `_localizedStrings` (loaded JSON, nested maps preserved), current `_locale`, and config.
 - `translate(key, {params})` resolves flat-key-first then dot-notation via `_lookup`/`getValueFromPath`, applies optional `fallbackToDefaultLocale` + `onMissingTranslation`/`missingKeys` + `throwOnMissingTranslation`, then `{{param}}` interpolation.
 - `translatePlural`/`translateSelect` read a nested branch map at the key (CLDR plural via `intl`'s `Intl.plural`; select is a keyed lookup with `other` fallback). `formatDate`/`formatNumber`/`formatCurrency` are locale-seeded `intl` wrappers. Note: `import 'package:intl/intl.dart'` is done with `hide TextDirection` so intl's `TextDirection` does not shadow `dart:ui`'s.
@@ -41,12 +41,12 @@ cd example && flutter run
 - `load()` falls back to `defaultLocale` on failure and uses a `_loadGeneration` counter to ignore out-of-order completions.
 - `textDirection` (LTR fallback) / `configuredTextDirection` (nullable) both read `_config.textDirection` directly (never through `translate`, so strict mode can't make them throw).
 
-**Translation loading**: `KLocalizationsLoader` (`lib/src/klocalizations_loader.dart`)
+**Translation loading**: `LokeyLoader` (`lib/src/lokey_loader.dart`)
 - Abstract interface: `loadMapForLocale(Locale) → Future<Map<String, dynamic>>`
-- Default implementation `KLocalizationsLoaderJson` loads from asset JSON files at `{assetsPath}/{languageCode}.json`
-- Custom loaders (HTTP, DB, etc.) can be passed to `KLocalizations.asChangeNotifier(loader: ...)`
+- Default implementation `LokeyLoaderJson` loads from asset JSON files at `{assetsPath}/{languageCode}.json`
+- Custom loaders (HTTP, DB, etc.) can be passed to `Lokey.asChangeNotifier(loader: ...)`
 
-**Delegate**: `KLocalizationsDelegate` (`lib/src/klocalizations_delegate.dart`) — standard `LocalizationsDelegate<KLocalizations>` that calls `load()` on the KLocalizations instance.
+**Delegate**: `LokeyDelegate` (`lib/src/lokey_delegate.dart`) — standard `LocalizationsDelegate<Lokey>` that calls `load()` on the Lokey instance.
 
 **Widgets**:
 - `LocalizedText` (`lib/src/widgets/localized_text.dart`) — drop-in `Text` replacement that auto-translates its key. Supports params, uppercase, selectable mode, full Text API.

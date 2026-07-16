@@ -1,6 +1,8 @@
-# KLocalizations Flutter
+# Lokey
 
-[![Pub Version](https://img.shields.io/pub/v/klocalizations_flutter?style=flat-square)](https://pub.dev/packages/klocalizations_flutter)
+**Low-key localization for Flutter.**
+
+[![Pub Version](https://img.shields.io/pub/v/lokey?style=flat-square)](https://pub.dev/packages/lokey)
 
 A thin, dependency-free wrapper around `flutter_localizations` that adds the things every app ends up
 re-implementing: **dot-notation nested keys**, **`{{param}}` interpolation**, **pluggable translation
@@ -35,7 +37,7 @@ Relative to the original `0.0.8`:
 
 | Change | Why it matters |
 | --- | --- |
-| **Removed the `provider` dependency** | `of()` and `asChangeNotifier()` now use Flutter's built-in `InheritedNotifier` via the exported `KLocalizationsScope`. Works with Riverpod, Bloc, or nothing at all. |
+| **Removed the `provider` dependency** | `of()` and `asChangeNotifier()` now use Flutter's built-in `InheritedNotifier` via the exported `LokeyScope`. Works with Riverpod, Bloc, or nothing at all. |
 | **`setLocaleAndReload()`** | The correct entry point for a language switch: it loads the new locale's strings *then* notifies, so dependents never render a stale frame in the old language. (`setLocale` alone changed the locale but left the old strings loaded.) |
 | **`textDirection` never throws** | Previously, with `throwOnMissingTranslation: true` and no `_config` block, every `LocalizedText` threw. It now reads the config directly and falls back to LTR, safe even before the first load. |
 | **Safe dot-notation resolution** | `translate('home.title')` against `{"home": "Welcome"}` no longer throws a `TypeError` — it falls back to the key per the `throwOnMissingTranslation: false` contract. |
@@ -50,7 +52,7 @@ Relative to the original `0.0.8`:
 
 ```yaml
 dependencies:
-  klocalizations_flutter: ^1.5.0
+  lokey: ^1.6.0
 ```
 
 Declare your translations directory as an asset (must match `localizationsAssetsPath`):
@@ -70,9 +72,9 @@ One JSON file per language, named `{languageCode}.json`, under `assets/translati
 ```json
 // assets/translations/en.json
 {
-  "welcome": "Welcome to the KLocalizations demo!",
+  "welcome": "Welcome to the Lokey demo!",
   "home": {
-    "title": "KLocalizations demo",
+    "title": "Lokey demo",
     "counter": "You have clicked {{count}} times"
   },
   "languages": {
@@ -87,13 +89,13 @@ One JSON file per language, named `{languageCode}.json`, under `assets/translati
 Wrap your app and wire the delegate into `MaterialApp`:
 
 ```dart
-import 'package:klocalizations_flutter/klocalizations_flutter.dart';
+import 'package:lokey/lokey.dart';
 
 const supportedLocales = [Locale('en'), Locale('es')];
 
 void main() {
   runApp(
-    KLocalizations.asChangeNotifier(
+    Lokey.asChangeNotifier(
       locale: supportedLocales.first,
       defaultLocale: supportedLocales.first,
       supportedLocales: supportedLocales,
@@ -108,7 +110,7 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final localizations = KLocalizations.of(context)!;
+    final localizations = Lokey.of(context)!;
 
     return MaterialApp(
       locale: localizations.locale,
@@ -130,7 +132,7 @@ class MyApp extends StatelessWidget {
 Two ways — a method and a widget:
 
 ```dart
-final localizations = KLocalizations.of(context)!;
+final localizations = Lokey.of(context)!;
 
 Text(localizations.translate('welcome'));
 Text(localizations.translate('home.title'));
@@ -145,7 +147,7 @@ LocalizedText.selectable('home.counter', params: {'count': 12});
 ### 4. Change locale
 
 ```dart
-await KLocalizations.of(context)!.setLocaleAndReload(const Locale('es'));
+await Lokey.of(context)!.setLocaleAndReload(const Locale('es'));
 ```
 
 This loads the target locale's strings and *then* rebuilds the tree, so every dependent refreshes
@@ -187,7 +189,7 @@ By default `of(context)` registers the caller as a dependent so it rebuilds on l
 `initState`, constructors, or event callbacks where that is illegal or unwanted, pass `listen: false`:
 
 ```dart
-final localizations = KLocalizations.of(context, listen: false)!;
+final localizations = Lokey.of(context, listen: false)!;
 ```
 
 ### Missing translations
@@ -197,7 +199,7 @@ By default a missing key returns the key itself (interpolation still applies). P
 development to catch untranslated keys:
 
 ```dart
-KLocalizations.asChangeNotifier(
+Lokey.asChangeNotifier(
   // ...
   throwOnMissingTranslation: true,
 );
@@ -265,23 +267,23 @@ language instead of the raw key, and pass a hook to observe (or collect)
 whatever is still missing:
 
 ```dart
-KLocalizations.asChangeNotifier(
+Lokey.asChangeNotifier(
   // ...
   fallbackToDefaultLocale: true,
   onMissingTranslation: (key, locale) => debugPrint('missing: $key ($locale)'),
 );
 
 // Anywhere later:
-final untranslated = KLocalizations.of(context)!.missingKeys;
+final untranslated = Lokey.of(context)!.missingKeys;
 ```
 
 ## 🔌 Custom loaders
 
-The default `KLocalizationsLoaderJson` reads `{assetsPath}/{languageCode}.json`. Implement
-`KLocalizationsLoader` to load from anywhere — an HTTP endpoint, a database, an over-the-air bundle:
+The default `LokeyLoaderJson` reads `{assetsPath}/{languageCode}.json`. Implement
+`LokeyLoader` to load from anywhere — an HTTP endpoint, a database, an over-the-air bundle:
 
 ```dart
-class HttpLoader extends KLocalizationsLoader {
+class HttpLoader extends LokeyLoader {
   @override
   Future<Map<String, dynamic>> loadMapForLocale(Locale locale) async {
     final res = await http.get(Uri.parse('https://example.com/i18n/${locale.languageCode}.json'));
@@ -289,7 +291,7 @@ class HttpLoader extends KLocalizationsLoader {
   }
 }
 
-KLocalizations.asChangeNotifier(
+Lokey.asChangeNotifier(
   // ...
   loader: HttpLoader(),
 );
@@ -300,18 +302,18 @@ If a locale fails to load, the package falls back to `defaultLocale` so the UI s
 ## 🧠 Bring your own state management
 
 `asChangeNotifier()` is a convenience. If you already manage lifecycles (e.g. Riverpod), construct
-`KLocalizations` yourself and expose it through `KLocalizationsScope` — the same `InheritedNotifier`
+`Lokey` yourself and expose it through `LokeyScope` — the same `InheritedNotifier`
 that powers `of()`:
 
 ```dart
-final klocalizations = KLocalizations(
+final lokey = Lokey(
   locale: supportedLocales.first,
   defaultLocale: supportedLocales.first,
   supportedLocales: supportedLocales,
 );
 
-KLocalizationsScope(
-  notifier: klocalizations,
+LokeyScope(
+  notifier: lokey,
   child: const MyApp(),
 );
 ```
@@ -333,8 +335,8 @@ optional `_config.textDirection` key controls RTL/LTR:
 
 | Symbol | Description |
 | --- | --- |
-| `KLocalizations.asChangeNotifier({...})` | Widget that owns a single `KLocalizations` for its subtree and exposes it via `KLocalizationsScope`. |
-| `KLocalizations.of(context, {listen = true})` | Nearest `KLocalizations`, or `null`. `listen: false` reads without creating a dependency. |
+| `Lokey.asChangeNotifier({...})` | Widget that owns a single `Lokey` for its subtree and exposes it via `LokeyScope`. |
+| `Lokey.of(context, {listen = true})` | Nearest `Lokey`, or `null`. `listen: false` reads without creating a dependency. |
 | `translate(key, {params})` | Resolves a dot-notation or flat key and interpolates `{{param}}` values. |
 | `translatePlural(key, count, {params})` | Selects a CLDR plural branch for `count` and interpolates (auto-binds `count`). |
 | `translateSelect(key, choice, {params})` | Selects a branch by `choice` (e.g. gender), `other` as fallback. |
@@ -349,8 +351,8 @@ optional `_config.textDirection` key controls RTL/LTR:
 | `delegate` | `LocalizationsDelegate` to pass to `MaterialApp`. |
 | `LocalizedText` / `LocalizedText.selectable` | Translating `Text` widget. |
 | `LanguageSelector` | Dropdown of supported languages. |
-| `KLocalizationsLoader` / `KLocalizationsLoaderJson` | Loader interface and the default JSON-asset implementation. |
-| `KLocalizationsScope` | `InheritedNotifier` for manual / Riverpod integration. |
+| `LokeyLoader` / `LokeyLoaderJson` | Loader interface and the default JSON-asset implementation. |
+| `LokeyScope` | `InheritedNotifier` for manual / Riverpod integration. |
 | `MissingTranslationException` | Thrown when `throwOnMissingTranslation` is set and a key is missing. |
 
 ## 🧪 Example

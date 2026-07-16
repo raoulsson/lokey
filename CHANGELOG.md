@@ -29,7 +29,14 @@
 ## 1.3.1
 * `KLocalizations.of(context, listen: false)` now honours the `listen` flag: it looks the scope up via `getInheritedWidgetOfExactType` instead of `dependOnInheritedWidgetOfExactType`, so it no longer registers a dependency. This makes non-reactive reads legal in `initState`, constructors, and event callbacks (previously the flag was ignored and every `of()` call created a dependency, throwing when called from `initState`). `listen: true` (the default) is unchanged.
 
+> **Renamed to `lokey`.** This package began as `klocalizations_flutter` (itself a spin-off of
+> [nombrekeff/klocalizations_flutter](https://github.com/nombrekeff/klocalizations_flutter)) and was
+> renamed to `lokey` at 1.6.0. The `KLocalizations*` types are now `Lokey*` (e.g. `KLocalizations` →
+> `Lokey`, `KLocalizationsScope` → `LokeyScope`); `LocalizedText` and `LanguageSelector` are
+> unchanged. Older entries below describe releases under the previous name.
+
 ## 1.6.0
+* **Renamed** the package from `klocalizations_flutter` to `lokey` and the `KLocalizations*` types to `Lokey*`. See the note above.
 * **Pluralization**: `translatePlural(key, count, {params})` selects a CLDR plural branch (`zero`/`one`/`two`/`few`/`many`/`other`) for the current locale via `intl`'s `Intl.plural`, and auto-binds `count` as an interpolation param.
 * **Gender / select**: `translateSelect(key, choice, {params})` selects a branch by an arbitrary key (e.g. `male`/`female`/`other`), ICU-`select`-style, with `other` as fallback.
 * **Locale-aware formatting**: `formatDate`, `formatNumber`, `formatCurrency` — thin `intl` wrappers seeded with the current locale (rely on the date/number symbol data initialised by the app's localization delegates).

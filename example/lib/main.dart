@@ -1,6 +1,6 @@
 import 'package:example/http_loader.dart';
 import 'package:flutter/material.dart';
-import 'package:klocalizations_flutter/klocalizations_flutter.dart';
+import 'package:lokey/lokey.dart';
 
 // Define you locales somewhere
 const supportedLocales = [
@@ -12,7 +12,7 @@ const supportedLocales = [
 
 void main() {
   runApp(
-    KLocalizations.asChangeNotifier(
+    Lokey.asChangeNotifier(
       locale: supportedLocales[0],
       defaultLocale: supportedLocales[0],
       supportedLocales: supportedLocales,
@@ -27,14 +27,14 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final klocalizations = KLocalizations.of(context)!;
+    final lokey = Lokey.of(context)!;
 
     return MaterialApp(
       title: 'Flutter Demo',
-      locale: klocalizations.locale,
-      supportedLocales: klocalizations.supportedLocales,
+      locale: lokey.locale,
+      supportedLocales: lokey.supportedLocales,
       localizationsDelegates: [
-        klocalizations.delegate,
+        lokey.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate
@@ -67,7 +67,7 @@ class _MyHomePageState extends State<MyHomePage> {
   @override
   Widget build(BuildContext context) {
     var theme = Theme.of(context);
-    var klocalizations = KLocalizations.of(context);
+    var lokey = Lokey.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -82,11 +82,11 @@ class _MyHomePageState extends State<MyHomePage> {
               style: theme.textTheme.bodyMedium,
             ),
             LanguageSelector(
-              locale: klocalizations!.locale,
-              supportedLocales: klocalizations.supportedLocales,
+              locale: lokey!.locale,
+              supportedLocales: lokey.supportedLocales,
               onChange: (locale) {
-                klocalizations
-                    .setLocaleAndReload(locale ?? klocalizations.defaultLocale);
+                lokey
+                    .setLocaleAndReload(locale ?? lokey.defaultLocale);
               },
             ),
             LocalizedText.selectable(

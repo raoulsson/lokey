@@ -3,18 +3,18 @@ import 'dart:ui';
 
 import 'package:flutter/services.dart';
 
-/// Interface for creating a [KLocalizationsLoader]
-abstract class KLocalizationsLoader {
+/// Interface for creating a [LokeyLoader]
+abstract class LokeyLoader {
   /// Loads the translations map for a given [Locale]
   Future<Map<String, dynamic>> loadMapForLocale(Locale locale);
 }
 
 /// This loader loads translations from json files
-class KLocalizationsLoaderJson extends KLocalizationsLoader {
+class LokeyLoaderJson extends LokeyLoader {
   /// The path where the translation assets are located
   final String assetPath;
 
-  KLocalizationsLoaderJson({
+  LokeyLoaderJson({
     required this.assetPath,
   });
 

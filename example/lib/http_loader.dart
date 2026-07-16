@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:ui';
 import 'package:http/http.dart' as http;
-import 'package:klocalizations_flutter/klocalizations_flutter.dart';
+import 'package:lokey/lokey.dart';
 
-class HttpLoader extends KLocalizationsLoader {
+class HttpLoader extends LokeyLoader {
   final _client = http.Client();
 
   /// The path where the translation assets are located
