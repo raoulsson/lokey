@@ -29,6 +29,14 @@
 ## 1.3.1
 * `KLocalizations.of(context, listen: false)` now honours the `listen` flag: it looks the scope up via `getInheritedWidgetOfExactType` instead of `dependOnInheritedWidgetOfExactType`, so it no longer registers a dependency. This makes non-reactive reads legal in `initState`, constructors, and event callbacks (previously the flag was ignored and every `of()` call created a dependency, throwing when called from `initState`). `listen: true` (the default) is unchanged.
 
+## 1.6.0
+* **Pluralization**: `translatePlural(key, count, {params})` selects a CLDR plural branch (`zero`/`one`/`two`/`few`/`many`/`other`) for the current locale via `intl`'s `Intl.plural`, and auto-binds `count` as an interpolation param.
+* **Gender / select**: `translateSelect(key, choice, {params})` selects a branch by an arbitrary key (e.g. `male`/`female`/`other`), ICU-`select`-style, with `other` as fallback.
+* **Locale-aware formatting**: `formatDate`, `formatNumber`, `formatCurrency` — thin `intl` wrappers seeded with the current locale (rely on the date/number symbol data initialised by the app's localization delegates).
+* **Per-key fallback to `defaultLocale`**: opt in with `fallbackToDefaultLocale: true` so a key missing from a partially-translated locale falls back to the default locale's text instead of the raw key. Off by default (behaviour unchanged unless opted in); independent of the whole-file fallback already in `load()`.
+* **Missing-key observability**: `onMissingTranslation(key, locale)` callback and a `missingKeys` set, both populated whenever a key can't be resolved (regardless of `throwOnMissingTranslation`). `asChangeNotifier()` gained `fallbackToDefaultLocale` and `onMissingTranslation` arguments.
+* Adds `intl` as a direct dependency (it was already transitively present via `flutter_localizations`).
+
 ## 1.5.0
 * `asChangeNotifier()` now creates the `KLocalizations` instance once for the lifetime of its subtree (via an internal `StatefulWidget`) and disposes it with the tree. Previously it constructed a fresh instance on every rebuild of the calling widget, so an ancestor rebuild silently reset the locale and dropped the loaded strings. Also added an optional `throwOnMissingTranslation` argument to `asChangeNotifier()`.
 * Added `TextDirection? get configuredTextDirection` — the direction explicitly declared via `_config.textDirection`, or `null` when none is declared. `LocalizedText` now uses it so that, when the translations declare no direction, it defers to the ambient `Directionality` instead of forcing LTR (previously it overrode an RTL context). `textDirection` is unchanged (still LTR fallback).

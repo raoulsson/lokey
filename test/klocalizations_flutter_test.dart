@@ -132,6 +132,112 @@ void main() {
     });
   });
 
+  group('translatePlural', () {
+    late KLocalizations kl;
+    setUp(() async {
+      kl = KLocalizations(
+        locale: const Locale('en'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        loader: TestLoader({
+          'items': {'one': '{{count}} item', 'other': '{{count}} items'},
+        }),
+      );
+      await kl.load();
+    });
+
+    test('picks one vs other and auto-binds count', () {
+      expect(kl.translatePlural('items', 1), '1 item');
+      expect(kl.translatePlural('items', 5), '5 items');
+      expect(kl.translatePlural('items', 0), '0 items');
+    });
+
+    test('falls back to key on a missing plural node', () {
+      expect(kl.translatePlural('missing', 2), 'missing');
+    });
+  });
+
+  group('translateSelect', () {
+    test('selects by choice with other fallback', () async {
+      final kl = KLocalizations(
+        locale: const Locale('en'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        loader: TestLoader({
+          'invited': {'male': 'He invited you', 'female': 'She invited you', 'other': 'They invited you'},
+        }),
+      );
+      await kl.load();
+      expect(kl.translateSelect('invited', 'female'), 'She invited you');
+      expect(kl.translateSelect('invited', 'nonbinary'), 'They invited you');
+    });
+  });
+
+  group('fallbackToDefaultLocale', () {
+    test('per-key fallback to default when current locale lacks the key', () async {
+      final kl = KLocalizations(
+        locale: const Locale('es'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('es')],
+        fallbackToDefaultLocale: true,
+        loader: _PerLocaleLoader({
+          const Locale('en'): {'a': 'A-en', 'b': 'B-en'},
+          const Locale('es'): {'a': 'A-es'}, // 'b' only in default
+        }),
+      );
+      await kl.load();
+      expect(kl.translate('a'), 'A-es');
+      expect(kl.translate('b'), 'B-en'); // fell back to default
+    });
+
+    test('off by default: missing key returns the key', () async {
+      final kl = KLocalizations(
+        locale: const Locale('es'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en'), Locale('es')],
+        loader: _PerLocaleLoader({
+          const Locale('en'): {'b': 'B-en'},
+          const Locale('es'): {'a': 'A-es'},
+        }),
+      );
+      await kl.load();
+      expect(kl.translate('b'), 'b');
+    });
+  });
+
+  group('missing-key hook', () {
+    test('records missingKeys and invokes onMissingTranslation', () async {
+      final seen = <String>[];
+      final kl = KLocalizations(
+        locale: const Locale('en'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        onMissingTranslation: (key, locale) => seen.add(key),
+        loader: TestLoader({'a': 'A'}),
+      );
+      await kl.load();
+      kl.translate('a');
+      kl.translate('nope');
+      expect(seen, ['nope']);
+      expect(kl.missingKeys, contains('nope'));
+      expect(kl.missingKeys, isNot(contains('a')));
+    });
+  });
+
+  group('formatting', () {
+    test('formatNumber/formatCurrency use the current locale', () async {
+      final kl = KLocalizations(
+        locale: const Locale('en', 'US'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        loader: TestLoader({}),
+      );
+      await kl.load();
+      expect(kl.formatNumber(1234.5), '1,234.5');
+      expect(kl.formatCurrency(1234.5, symbol: '\$'), '\$1,234.50');
+    });
+  });
+
   group('configuredTextDirection', () {
     test('is null when _config is absent, ltr fallback via textDirection', () async {
       final kl = KLocalizations(

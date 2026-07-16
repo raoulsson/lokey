@@ -20,6 +20,9 @@ loaders**, and **reactive locale switching** — with no `provider` (or any othe
 - **🪶 Zero runtime dependencies** — just `flutter` + `flutter_localizations` (SDK). No `provider`.
 - **🔑 Dot-notation keys** — `translate('home.title')` walks nested JSON.
 - **🧩 Parameter interpolation** — `{{name}}` placeholders, `translate('greeting', params: {'name': 'Alice'})`.
+- **🔢 Pluralization & select** — `translatePlural`/`translateSelect`, CLDR-correct via `intl`, no codegen.
+- **📅 Locale-aware formatting** — `formatDate` / `formatNumber` / `formatCurrency`.
+- **🪃 Per-key fallback & missing-key hook** — fall back to the default locale; log or collect untranslated keys.
 - **🌍 Change locale from anywhere** — `setLocaleAndReload(locale)` and every dependent refreshes.
 - **🔌 Pluggable loaders** — ship JSON assets by default, or load from HTTP / a database / anywhere.
 - **🅰️ `LocalizedText` widget** — a drop-in `Text` that translates its key, with the full `Text` API.
@@ -214,6 +217,64 @@ ambient `Directionality`.
 }
 ```
 
+### Pluralization
+
+Store the CLDR plural branches as a nested object (`other` is required; add
+`zero`/`one`/`two`/`few`/`many` as the language needs). The correct branch for
+`count` in the current locale is chosen for you, and `count` is auto-bound:
+
+```json
+"items": { "one": "{{count}} item", "other": "{{count}} items" }
+```
+
+```dart
+localizations.translatePlural('items', 1);  // "1 item"
+localizations.translatePlural('items', 5);  // "5 items"
+```
+
+### Gender / select
+
+```json
+"invited": {
+  "male": "He invited you",
+  "female": "She invited you",
+  "other": "They invited you"
+}
+```
+
+```dart
+localizations.translateSelect('invited', user.gender);  // falls back to "other"
+```
+
+### Locale-aware formatting
+
+Thin `intl` wrappers seeded with the current locale (they rely on the symbol
+data the standard localization delegates initialise):
+
+```dart
+localizations.formatDate(DateTime.now());                 // 7/16/2026 (en_US)
+localizations.formatDate(DateTime.now(), pattern: 'yMMMMd');
+localizations.formatNumber(1234.5);                       // 1,234.5
+localizations.formatCurrency(1234.5, symbol: '\$');       // $1,234.50
+```
+
+### Fallback & missing keys
+
+Opt in to per-key fallback so a partially-translated locale shows the default
+language instead of the raw key, and pass a hook to observe (or collect)
+whatever is still missing:
+
+```dart
+KLocalizations.asChangeNotifier(
+  // ...
+  fallbackToDefaultLocale: true,
+  onMissingTranslation: (key, locale) => debugPrint('missing: $key ($locale)'),
+);
+
+// Anywhere later:
+final untranslated = KLocalizations.of(context)!.missingKeys;
+```
+
 ## 🔌 Custom loaders
 
 The default `KLocalizationsLoaderJson` reads `{assetsPath}/{languageCode}.json`. Implement
@@ -275,6 +336,10 @@ optional `_config.textDirection` key controls RTL/LTR:
 | `KLocalizations.asChangeNotifier({...})` | Widget that owns a single `KLocalizations` for its subtree and exposes it via `KLocalizationsScope`. |
 | `KLocalizations.of(context, {listen = true})` | Nearest `KLocalizations`, or `null`. `listen: false` reads without creating a dependency. |
 | `translate(key, {params})` | Resolves a dot-notation or flat key and interpolates `{{param}}` values. |
+| `translatePlural(key, count, {params})` | Selects a CLDR plural branch for `count` and interpolates (auto-binds `count`). |
+| `translateSelect(key, choice, {params})` | Selects a branch by `choice` (e.g. gender), `other` as fallback. |
+| `formatDate` / `formatNumber` / `formatCurrency` | Locale-aware `intl` formatting for the current locale. |
+| `fallbackToDefaultLocale` / `onMissingTranslation` / `missingKeys` | Per-key default-locale fallback; missing-key hook and accumulated set. |
 | `setLocaleAndReload(locale, {silent})` | Sets the locale, loads its strings, then notifies. **Use for language switches.** |
 | `setLocale(locale, {silent})` | Low-level: sets the locale without reloading. |
 | `load()` | Loads the current locale's strings (with `defaultLocale` fallback). |

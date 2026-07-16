@@ -1,4 +1,7 @@
 import 'package:flutter/widgets.dart';
+// Hide intl's own TextDirection so it doesn't shadow dart:ui's (used by our
+// textDirection getters and by Flutter widgets).
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:klocalizations_flutter/klocalizations_flutter.dart';
 import 'package:klocalizations_flutter/src/utils.dart';
 
@@ -18,6 +21,8 @@ class KLocalizations extends ChangeNotifier {
     required Locale defaultLocale,
     String? localizationsAssetsPath,
     bool throwOnMissingTranslation = false,
+    bool fallbackToDefaultLocale = false,
+    void Function(String key, Locale locale)? onMissingTranslation,
     Widget? child,
     KLocalizationsLoader? loader,
   }) {
@@ -27,6 +32,8 @@ class KLocalizations extends ChangeNotifier {
       supportedLocales: supportedLocales,
       localizationsAssetsPath: localizationsAssetsPath ?? 'assets/translations',
       throwOnMissingTranslation: throwOnMissingTranslation,
+      fallbackToDefaultLocale: fallbackToDefaultLocale,
+      onMissingTranslation: onMissingTranslation,
       loader: loader,
       child: child ?? const SizedBox.shrink(),
     );
@@ -56,6 +63,8 @@ class KLocalizations extends ChangeNotifier {
     required this.supportedLocales,
     this.localizationsAssetsPath = 'assets/translations',
     this.throwOnMissingTranslation = false,
+    this.fallbackToDefaultLocale = false,
+    this.onMissingTranslation,
     KLocalizationsLoader? loader,
   })  : _locale = locale,
         _loader = loader ?? KLocalizationsLoaderJson(assetPath: localizationsAssetsPath),
@@ -73,6 +82,19 @@ class KLocalizations extends ChangeNotifier {
   /// Tells [KLocalizations] whether to throw an exception if a translation is missing, `false` by default.
   final bool throwOnMissingTranslation;
 
+  /// When `true`, a key that is missing in the current locale is looked up in
+  /// [defaultLocale]'s translations before falling back to the key itself.
+  /// `false` by default, so behaviour is unchanged unless opted in. Independent
+  /// of the whole-file fallback in [load] (which handles a locale that fails to
+  /// load at all); this is per-key, for a locale that loaded but is only
+  /// partially translated.
+  final bool fallbackToDefaultLocale;
+
+  /// Called whenever a key cannot be resolved (after any [fallbackToDefaultLocale]
+  /// attempt), with the key and the current locale. Fires regardless of
+  /// [throwOnMissingTranslation]; use it to log or collect untranslated keys.
+  final void Function(String key, Locale locale)? onMissingTranslation;
+
   /// Defines the current locale that is being used in the App
   Locale _locale;
 
@@ -80,9 +102,19 @@ class KLocalizations extends ChangeNotifier {
 
   Map<String, dynamic> _localizedStrings = <String, dynamic>{};
 
+  /// [defaultLocale]'s strings, kept resident for per-key [fallbackToDefaultLocale].
+  /// Identical to [_localizedStrings] when the current locale is the default.
+  Map<String, dynamic> _fallbackStrings = <String, dynamic>{};
+
+  final Set<String> _missingKeys = <String>{};
+
   final KLocalizationsLoader _loader;
 
   Locale get locale => _locale;
+
+  /// The set of keys that have been requested but could not be resolved this
+  /// run. Useful for auditing translation coverage. Unmodifiable.
+  Set<String> get missingKeys => Set.unmodifiable(_missingKeys);
 
   /// Returns the delegate for [KLocalizations]
   KLocalizationsDelegate get delegate {
@@ -161,22 +193,39 @@ class KLocalizations extends ChangeNotifier {
     if (!silent) notifyListeners();
   }
 
+  /// Resolves [key] against [map], honouring flat keys that contain dots
+  /// (which take precedence) and otherwise dot-notation traversal.
+  dynamic _lookup(String key, Map<String, dynamic> map) {
+    if (key.contains('.')) {
+      return map[key] ?? getValueFromPath(key, map);
+    }
+    return map[key];
+  }
+
+  /// Resolves [key] to a value of type [T], trying the current locale and then
+  /// [defaultLocale] when [fallbackToDefaultLocale] is set. Returns `null` when
+  /// unresolved and records the miss (adds to [missingKeys], invokes
+  /// [onMissingTranslation]).
+  T? _resolve<T>(String key) {
+    var value = _lookup(key, _localizedStrings);
+    if (value is! T &&
+        fallbackToDefaultLocale &&
+        !identical(_fallbackStrings, _localizedStrings)) {
+      value = _lookup(key, _fallbackStrings);
+    }
+    if (value is T) return value;
+    _missingKeys.add(key);
+    onMissingTranslation?.call(key, _locale);
+    return null;
+  }
+
   /// Main method, given a [key] and a set of [params],
   /// return the translated for the current [_locale]
   String translate(String key, {Map<String, dynamic>? params}) {
-    dynamic translation;
+    var translation = _resolve<String>(key);
 
-    if (key.contains('.')) {
-      translation = _localizedStrings[key] ?? getValueFromPath(key, _localizedStrings);
-    } else {
-      translation = _localizedStrings[key];
-    }
-
-    if (translation is! String && throwOnMissingTranslation) {
-      throw MissingTranslationException(key);
-    }
-
-    if (translation is! String && !throwOnMissingTranslation) {
+    if (translation == null) {
+      if (throwOnMissingTranslation) throw MissingTranslationException(key);
       translation = key;
     }
 
@@ -184,7 +233,87 @@ class KLocalizations extends ChangeNotifier {
       translation = interpolate(translation, params: params);
     }
 
-    return translation ?? key;
+    return translation;
+  }
+
+  /// Selects a plural branch for [count] and translates it.
+  ///
+  /// The value at [key] must be a map of CLDR plural categories, any subset of
+  /// `zero`, `one`, `two`, `few`, `many`, `other` (`other` is required):
+  ///
+  /// ```json
+  /// "items": { "one": "{{count}} item", "other": "{{count}} items" }
+  /// ```
+  ///
+  /// The correct category for [count] in the current locale is chosen via CLDR
+  /// rules. [count] is auto-bound as the `count` interpolation param (any
+  /// explicit [params] win).
+  String translatePlural(String key, num count, {Map<String, dynamic>? params}) {
+    final node = _resolve<Map>(key);
+    final mergedParams = <String, dynamic>{'count': count, ...?params};
+    if (node == null) {
+      if (throwOnMissingTranslation) throw MissingTranslationException(key);
+      return interpolate(key, params: mergedParams);
+    }
+    final result = Intl.plural(
+      count,
+      zero: node['zero'] as String?,
+      one: node['one'] as String?,
+      two: node['two'] as String?,
+      few: node['few'] as String?,
+      many: node['many'] as String?,
+      other: node['other'] as String? ?? key,
+      locale: _locale.toString(),
+    );
+    return interpolate(result, params: mergedParams);
+  }
+
+  /// Selects a branch of [key] by [choice] (e.g. a gender: `male` / `female` /
+  /// `other`) and translates it, ICU-`select`-style. The value at [key] must be
+  /// a map; `other` is used when [choice] has no branch.
+  ///
+  /// ```json
+  /// "invited": { "male": "He invited you", "female": "She invited you", "other": "They invited you" }
+  /// ```
+  String translateSelect(String key, String choice, {Map<String, dynamic>? params}) {
+    final node = _resolve<Map>(key);
+    if (node == null) {
+      if (throwOnMissingTranslation) throw MissingTranslationException(key);
+      return params != null ? interpolate(key, params: params) : key;
+    }
+    final value = (node[choice] ?? node['other']);
+    final result = value is String ? value : key;
+    return params != null ? interpolate(result, params: params) : result;
+  }
+
+  /// Formats [date] for the current locale. Pass an ICU [pattern] (e.g. `yMMMMd`)
+  /// or a full skeleton; defaults to the locale's short date. Relies on the
+  /// date-symbol data initialised by the app's localization delegates.
+  String formatDate(DateTime date, {String? pattern}) {
+    final format = pattern != null
+        ? DateFormat(pattern, _locale.toString())
+        : DateFormat.yMd(_locale.toString());
+    return format.format(date);
+  }
+
+  /// Formats [number] for the current locale. Pass an ICU number [pattern], or
+  /// omit for the locale's default decimal grouping.
+  String formatNumber(num number, {String? pattern}) {
+    final format = pattern != null
+        ? NumberFormat(pattern, _locale.toString())
+        : NumberFormat.decimalPattern(_locale.toString());
+    return format.format(number);
+  }
+
+  /// Formats [amount] as a currency for the current locale. [symbol] overrides
+  /// the currency glyph, [name] its ISO code; [decimalDigits] the fraction size.
+  String formatCurrency(num amount, {String? symbol, String? name, int? decimalDigits}) {
+    return NumberFormat.currency(
+      locale: _locale.toString(),
+      symbol: symbol,
+      name: name,
+      decimalDigits: decimalDigits,
+    ).format(amount);
   }
 
   /// Monotonically increasing token identifying the most recent [load] call, so
@@ -202,14 +331,29 @@ class KLocalizations extends ChangeNotifier {
   Future<bool> load() async {
     final generation = ++_loadGeneration;
     Map<String, dynamic> jsonMap;
+    var loadedFromDefault = false;
     try {
       jsonMap = await _loader.loadMapForLocale(locale);
     } catch (_) {
       if (locale == defaultLocale) rethrow;
       jsonMap = await _loader.loadMapForLocale(defaultLocale);
+      loadedFromDefault = true;
     }
+
+    // Keep defaultLocale's strings resident for per-key fallback. Skip the
+    // extra load when the current locale is (or fell back to) the default.
+    Map<String, dynamic>? fallbackMap;
+    if (fallbackToDefaultLocale && locale != defaultLocale && !loadedFromDefault) {
+      try {
+        fallbackMap = await _loader.loadMapForLocale(defaultLocale);
+      } catch (_) {
+        fallbackMap = null;
+      }
+    }
+
     if (generation != _loadGeneration) return false;
     _localizedStrings = jsonMap.map(_mapEntry);
+    _fallbackStrings = fallbackMap != null ? fallbackMap.map(_mapEntry) : _localizedStrings;
     return true;
   }
 
@@ -247,6 +391,8 @@ class _KLocalizationsProvider extends StatefulWidget {
   final Locale defaultLocale;
   final String localizationsAssetsPath;
   final bool throwOnMissingTranslation;
+  final bool fallbackToDefaultLocale;
+  final void Function(String key, Locale locale)? onMissingTranslation;
   final KLocalizationsLoader? loader;
   final Widget child;
 
@@ -256,6 +402,8 @@ class _KLocalizationsProvider extends StatefulWidget {
     required this.defaultLocale,
     required this.localizationsAssetsPath,
     required this.throwOnMissingTranslation,
+    required this.fallbackToDefaultLocale,
+    required this.onMissingTranslation,
     required this.loader,
     required this.child,
   });
@@ -271,6 +419,8 @@ class _KLocalizationsProviderState extends State<_KLocalizationsProvider> {
     supportedLocales: widget.supportedLocales,
     localizationsAssetsPath: widget.localizationsAssetsPath,
     throwOnMissingTranslation: widget.throwOnMissingTranslation,
+    fallbackToDefaultLocale: widget.fallbackToDefaultLocale,
+    onMissingTranslation: widget.onMissingTranslation,
     loader: widget.loader,
   );
 
