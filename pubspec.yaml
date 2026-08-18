@@ -2,7 +2,9 @@ name: lokey
 description: >-
   Low-key localization for Flutter: dot-notation keys, {{param}} interpolation,
   pluralization, pluggable loaders and reactive locale switching. No codegen.
+
 version: 1.6.0
+
 homepage: https://github.com/raoulsson/lokey
 repository: https://github.com/raoulsson/lokey
 issue_tracker: https://github.com/raoulsson/lokey/issues
