@@ -52,7 +52,7 @@ Relative to the original `0.0.8`:
 
 ```yaml
 dependencies:
-  lokey: ^1.6.0
+  lokey: ^1.6.1
 ```
 
 Declare your translations directory as an asset (must match `localizationsAssetsPath`):

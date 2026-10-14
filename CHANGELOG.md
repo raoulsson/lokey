@@ -6,6 +6,10 @@
 > `Lokey`, `KLocalizationsScope` → `LokeyScope`); `LocalizedText` and `LanguageSelector` are
 > unchanged. Older entries below describe releases under the previous name.
 
+## 1.6.1
+
+* Code formatted with `dart format`. No API change.
+
 ## 1.6.0
 
 * **Renamed** the package from `klocalizations_flutter` to `lokey` and the `KLocalizations*` types to `Lokey*`. See the note above.
