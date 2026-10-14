@@ -17,10 +17,7 @@ dynamic getValueFromPath(String jsonPath, Map<String, dynamic> jsonObject) {
   return property;
 }
 
-String interpolate(
-  String string, {
-  Map<String, dynamic> params = const {},
-}) {
+String interpolate(String string, {Map<String, dynamic> params = const {}}) {
   var keys = params.keys;
   var result = string;
 

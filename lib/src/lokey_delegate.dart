@@ -19,6 +19,5 @@ class LokeyDelegate extends LocalizationsDelegate<Lokey> {
   }
 
   @override
-  bool shouldReload(covariant LocalizationsDelegate<Lokey> old) =>
-      false;
+  bool shouldReload(covariant LocalizationsDelegate<Lokey> old) => false;
 }

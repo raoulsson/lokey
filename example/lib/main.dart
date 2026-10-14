@@ -37,11 +37,9 @@ class MyApp extends StatelessWidget {
         lokey.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate
+        GlobalWidgetsLocalizations.delegate,
       ],
-      theme: ThemeData(
-        primarySwatch: Colors.blue,
-      ),
+      theme: ThemeData(primarySwatch: Colors.blue),
       home: const MyHomePage(title: 'home.title'),
     );
   }
@@ -70,30 +68,22 @@ class _MyHomePageState extends State<MyHomePage> {
     var lokey = Lokey.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: LocalizedText(widget.title),
-      ),
+      appBar: AppBar(title: LocalizedText(widget.title)),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            LocalizedText(
-              'home.welcome',
-              style: theme.textTheme.bodyMedium,
-            ),
+            LocalizedText('home.welcome', style: theme.textTheme.bodyMedium),
             LanguageSelector(
               locale: lokey!.locale,
               supportedLocales: lokey.supportedLocales,
               onChange: (locale) {
-                lokey
-                    .setLocaleAndReload(locale ?? lokey.defaultLocale);
+                lokey.setLocaleAndReload(locale ?? lokey.defaultLocale);
               },
             ),
             LocalizedText.selectable(
               'home.counter',
-              params: {
-                'count': _counter,
-              },
+              params: {'count': _counter},
             ),
           ],
         ),

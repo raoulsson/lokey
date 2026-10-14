@@ -145,8 +145,8 @@ class LocalizedText extends StatelessWidget {
     this.textWidthBasis,
     this.textHeightBehavior,
     this.uppercase = false,
-  })  : textSpan = null,
-        selectable = true;
+  }) : textSpan = null,
+       selectable = true;
 
   @override
   Widget build(BuildContext context) {
@@ -158,10 +158,13 @@ class LocalizedText extends StatelessWidget {
       effectiveTextStyle = defaultTextStyle.style.merge(style);
     }
     if (MediaQuery.boldTextOf(context)) {
-      effectiveTextStyle = effectiveTextStyle!.merge(const TextStyle(fontWeight: FontWeight.bold));
+      effectiveTextStyle = effectiveTextStyle!.merge(
+        const TextStyle(fontWeight: FontWeight.bold),
+      );
     }
 
-    String localizedText = localizations?.translate(text, params: params) ?? text;
+    String localizedText =
+        localizations?.translate(text, params: params) ?? text;
     if (uppercase) {
       localizedText = localizedText.toUpperCase();
     }
@@ -184,12 +187,14 @@ class LocalizedText extends StatelessWidget {
       // RichText uses Localizations.localeOf to obtain a default if this is null
       locale: locale ?? localizations?.locale,
       softWrap: softWrap ?? defaultTextStyle.softWrap,
-      overflow: overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
+      overflow:
+          overflow ?? effectiveTextStyle?.overflow ?? defaultTextStyle.overflow,
       textScaler: textScaler ?? MediaQuery.textScalerOf(context),
       maxLines: maxLines ?? defaultTextStyle.maxLines,
       strutStyle: strutStyle,
       textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
-      textHeightBehavior: textHeightBehavior ??
+      textHeightBehavior:
+          textHeightBehavior ??
           defaultTextStyle.textHeightBehavior ??
           DefaultTextHeightBehavior.of(context),
       text: effectiveTextSpan,
@@ -204,7 +209,8 @@ class LocalizedText extends StatelessWidget {
         maxLines: maxLines ?? defaultTextStyle.maxLines,
         strutStyle: strutStyle,
         textWidthBasis: textWidthBasis ?? defaultTextStyle.textWidthBasis,
-        textHeightBehavior: textHeightBehavior ??
+        textHeightBehavior:
+            textHeightBehavior ??
             defaultTextStyle.textHeightBehavior ??
             DefaultTextHeightBehavior.of(context),
       );
@@ -214,9 +220,7 @@ class LocalizedText extends StatelessWidget {
       result = Semantics(
         textDirection: textDirection,
         label: localizations?.translate(semanticsLabel!, params: params),
-        child: ExcludeSemantics(
-          child: result,
-        ),
+        child: ExcludeSemantics(child: result),
       );
     }
 

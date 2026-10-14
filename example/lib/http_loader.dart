@@ -10,8 +10,8 @@ class HttpLoader extends LokeyLoader {
   final String url;
 
   HttpLoader()
-      : url =
-            'https://raw.githubusercontent.com/nombrekeff/klocalizations_flutter/main/example/assets/translations';
+    : url =
+          'https://raw.githubusercontent.com/nombrekeff/klocalizations_flutter/main/example/assets/translations';
 
   @override
   Future<Map<String, dynamic>> loadMapForLocale(Locale locale) async {
@@ -22,9 +22,7 @@ class HttpLoader extends LokeyLoader {
   Future<String> _loadStringForCurrentLocale(Locale locale) {
     return _client
         .get(Uri.parse('$url/${locale.languageCode}.json'))
-        .then(
-          (value) => value.body,
-        )
+        .then((value) => value.body)
         .catchError((Object error) {
           print(error);
           return '';

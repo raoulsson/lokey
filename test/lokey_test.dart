@@ -26,9 +26,7 @@ void main() {
           'simple': 'Hello',
           'with.dot': 'Value with dot key',
           'with,comma': 'Value with comma key',
-          'nested': {
-            'key': 'Nested value',
-          },
+          'nested': {'key': 'Nested value'},
           'greeting': 'Hello, {{name}}. Welcome!',
           'price': 'Total: \$1,000.00',
         }),
@@ -164,7 +162,11 @@ void main() {
         defaultLocale: const Locale('en'),
         supportedLocales: const [Locale('en')],
         loader: TestLoader({
-          'invited': {'male': 'He invited you', 'female': 'She invited you', 'other': 'They invited you'},
+          'invited': {
+            'male': 'He invited you',
+            'female': 'She invited you',
+            'other': 'They invited you',
+          },
         }),
       );
       await kl.load();
@@ -174,21 +176,24 @@ void main() {
   });
 
   group('fallbackToDefaultLocale', () {
-    test('per-key fallback to default when current locale lacks the key', () async {
-      final kl = Lokey(
-        locale: const Locale('es'),
-        defaultLocale: const Locale('en'),
-        supportedLocales: const [Locale('en'), Locale('es')],
-        fallbackToDefaultLocale: true,
-        loader: _PerLocaleLoader({
-          const Locale('en'): {'a': 'A-en', 'b': 'B-en'},
-          const Locale('es'): {'a': 'A-es'}, // 'b' only in default
-        }),
-      );
-      await kl.load();
-      expect(kl.translate('a'), 'A-es');
-      expect(kl.translate('b'), 'B-en'); // fell back to default
-    });
+    test(
+      'per-key fallback to default when current locale lacks the key',
+      () async {
+        final kl = Lokey(
+          locale: const Locale('es'),
+          defaultLocale: const Locale('en'),
+          supportedLocales: const [Locale('en'), Locale('es')],
+          fallbackToDefaultLocale: true,
+          loader: _PerLocaleLoader({
+            const Locale('en'): {'a': 'A-en', 'b': 'B-en'},
+            const Locale('es'): {'a': 'A-es'}, // 'b' only in default
+          }),
+        );
+        await kl.load();
+        expect(kl.translate('a'), 'A-es');
+        expect(kl.translate('b'), 'B-en'); // fell back to default
+      },
+    );
 
     test('off by default: missing key returns the key', () async {
       final kl = Lokey(
@@ -239,17 +244,20 @@ void main() {
   });
 
   group('configuredTextDirection', () {
-    test('is null when _config is absent, ltr fallback via textDirection', () async {
-      final kl = Lokey(
-        locale: const Locale('en'),
-        defaultLocale: const Locale('en'),
-        supportedLocales: const [Locale('en')],
-        loader: TestLoader({'simple': 'Hello'}),
-      );
-      await kl.load();
-      expect(kl.configuredTextDirection, isNull);
-      expect(kl.textDirection, TextDirection.ltr);
-    });
+    test(
+      'is null when _config is absent, ltr fallback via textDirection',
+      () async {
+        final kl = Lokey(
+          locale: const Locale('en'),
+          defaultLocale: const Locale('en'),
+          supportedLocales: const [Locale('en')],
+          loader: TestLoader({'simple': 'Hello'}),
+        );
+        await kl.load();
+        expect(kl.configuredTextDirection, isNull);
+        expect(kl.textDirection, TextDirection.ltr);
+      },
+    );
   });
 
   group('load', () {

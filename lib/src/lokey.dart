@@ -48,13 +48,9 @@ class Lokey extends ChangeNotifier {
   /// on an inherited widget is illegal or unwanted.
   static Lokey? of(BuildContext context, {bool listen = true}) {
     if (listen) {
-      return context
-          .dependOnInheritedWidgetOfExactType<LokeyScope>()
-          ?.notifier;
+      return context.dependOnInheritedWidgetOfExactType<LokeyScope>()?.notifier;
     }
-    return context
-        .getInheritedWidgetOfExactType<LokeyScope>()
-        ?.notifier;
+    return context.getInheritedWidgetOfExactType<LokeyScope>()?.notifier;
   }
 
   Lokey({
@@ -66,9 +62,12 @@ class Lokey extends ChangeNotifier {
     this.fallbackToDefaultLocale = false,
     this.onMissingTranslation,
     LokeyLoader? loader,
-  })  : _locale = locale,
-        _loader = loader ?? LokeyLoaderJson(assetPath: localizationsAssetsPath),
-        assert(supportedLocales.isNotEmpty, 'At least a locale must be provided');
+  }) : _locale = locale,
+       _loader = loader ?? LokeyLoaderJson(assetPath: localizationsAssetsPath),
+       assert(
+         supportedLocales.isNotEmpty,
+         'At least a locale must be provided',
+       );
 
   /// Defines the default locale
   final Locale defaultLocale;
@@ -123,7 +122,8 @@ class Lokey extends ChangeNotifier {
   }
 
   /// Returns the supported locale names
-  Iterable<String> get supportedLocaleNames => supportedLocales.map((locale) => locale.languageCode);
+  Iterable<String> get supportedLocaleNames =>
+      supportedLocales.map((locale) => locale.languageCode);
 
   /// The text direction explicitly declared via `_config.textDirection` in the
   /// loaded translations, or `null` when none is declared (or nothing is
@@ -147,11 +147,15 @@ class Lokey extends ChangeNotifier {
   /// Returns [TextDirection] for the current locale if specified via
   /// `_config.textDirection`, otherwise [TextDirection.ltr]. Never throws and
   /// is safe to call before the first [load].
-  TextDirection get textDirection => configuredTextDirection ?? TextDirection.ltr;
+  TextDirection get textDirection =>
+      configuredTextDirection ?? TextDirection.ltr;
 
   /// Searches for a given [languageCode] in the list of [supportedLocales], if there is a match the [Locale] is returned.
   /// Oherwise [orElse] is called if provided. If [orElse] is not provided, default value will be the first supported locale.
-  Locale getLocaleByLanguageCode(String? languageCode, {Locale Function()? orElse}) {
+  Locale getLocaleByLanguageCode(
+    String? languageCode, {
+    Locale Function()? orElse,
+  }) {
     return supportedLocales.firstWhere(
       (lang) => lang.languageCode == languageCode,
       orElse: orElse ?? () => supportedLocales.first,
@@ -160,7 +164,10 @@ class Lokey extends ChangeNotifier {
 
   /// Searches for a given [countryCode] in the list of [supportedLocales], if there is a match the [Locale] is returned.
   /// Oherwise [orElse] is called if provided. If [orElse] is not provided, default value will be the first supported locale.
-  Locale getLocaleByCountryCode(String? countryCode, {Locale Function()? orElse}) {
+  Locale getLocaleByCountryCode(
+    String? countryCode, {
+    Locale Function()? orElse,
+  }) {
     return supportedLocales.firstWhere(
       (lang) => lang.countryCode == countryCode,
       orElse: orElse ?? () => supportedLocales.first,
@@ -248,7 +255,11 @@ class Lokey extends ChangeNotifier {
   /// The correct category for [count] in the current locale is chosen via CLDR
   /// rules. [count] is auto-bound as the `count` interpolation param (any
   /// explicit [params] win).
-  String translatePlural(String key, num count, {Map<String, dynamic>? params}) {
+  String translatePlural(
+    String key,
+    num count, {
+    Map<String, dynamic>? params,
+  }) {
     final node = _resolve<Map>(key);
     final mergedParams = <String, dynamic>{'count': count, ...?params};
     if (node == null) {
@@ -275,7 +286,11 @@ class Lokey extends ChangeNotifier {
   /// ```json
   /// "invited": { "male": "He invited you", "female": "She invited you", "other": "They invited you" }
   /// ```
-  String translateSelect(String key, String choice, {Map<String, dynamic>? params}) {
+  String translateSelect(
+    String key,
+    String choice, {
+    Map<String, dynamic>? params,
+  }) {
     final node = _resolve<Map>(key);
     if (node == null) {
       if (throwOnMissingTranslation) throw MissingTranslationException(key);
@@ -290,24 +305,31 @@ class Lokey extends ChangeNotifier {
   /// or a full skeleton; defaults to the locale's short date. Relies on the
   /// date-symbol data initialised by the app's localization delegates.
   String formatDate(DateTime date, {String? pattern}) {
-    final format = pattern != null
-        ? DateFormat(pattern, _locale.toString())
-        : DateFormat.yMd(_locale.toString());
+    final format =
+        pattern != null
+            ? DateFormat(pattern, _locale.toString())
+            : DateFormat.yMd(_locale.toString());
     return format.format(date);
   }
 
   /// Formats [number] for the current locale. Pass an ICU number [pattern], or
   /// omit for the locale's default decimal grouping.
   String formatNumber(num number, {String? pattern}) {
-    final format = pattern != null
-        ? NumberFormat(pattern, _locale.toString())
-        : NumberFormat.decimalPattern(_locale.toString());
+    final format =
+        pattern != null
+            ? NumberFormat(pattern, _locale.toString())
+            : NumberFormat.decimalPattern(_locale.toString());
     return format.format(number);
   }
 
   /// Formats [amount] as a currency for the current locale. [symbol] overrides
   /// the currency glyph, [name] its ISO code; [decimalDigits] the fraction size.
-  String formatCurrency(num amount, {String? symbol, String? name, int? decimalDigits}) {
+  String formatCurrency(
+    num amount, {
+    String? symbol,
+    String? name,
+    int? decimalDigits,
+  }) {
     return NumberFormat.currency(
       locale: _locale.toString(),
       symbol: symbol,
@@ -343,7 +365,9 @@ class Lokey extends ChangeNotifier {
     // Keep defaultLocale's strings resident for per-key fallback. Skip the
     // extra load when the current locale is (or fell back to) the default.
     Map<String, dynamic>? fallbackMap;
-    if (fallbackToDefaultLocale && locale != defaultLocale && !loadedFromDefault) {
+    if (fallbackToDefaultLocale &&
+        locale != defaultLocale &&
+        !loadedFromDefault) {
       try {
         fallbackMap = await _loader.loadMapForLocale(defaultLocale);
       } catch (_) {
@@ -353,11 +377,13 @@ class Lokey extends ChangeNotifier {
 
     if (generation != _loadGeneration) return false;
     _localizedStrings = jsonMap.map(_mapEntry);
-    _fallbackStrings = fallbackMap != null ? fallbackMap.map(_mapEntry) : _localizedStrings;
+    _fallbackStrings =
+        fallbackMap != null ? fallbackMap.map(_mapEntry) : _localizedStrings;
     return true;
   }
 
-  MapEntry<String, dynamic> _mapEntry(String key, value) => MapEntry(key, value);
+  MapEntry<String, dynamic> _mapEntry(String key, value) =>
+      MapEntry(key, value);
 }
 
 class MissingTranslationException implements Exception {
@@ -432,9 +458,6 @@ class _LokeyProviderState extends State<_LokeyProvider> {
 
   @override
   Widget build(BuildContext context) {
-    return LokeyScope(
-      notifier: _localizations,
-      child: widget.child,
-    );
+    return LokeyScope(notifier: _localizations, child: widget.child);
   }
 }

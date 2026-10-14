@@ -14,9 +14,7 @@ class LokeyLoaderJson extends LokeyLoader {
   /// The path where the translation assets are located
   final String assetPath;
 
-  LokeyLoaderJson({
-    required this.assetPath,
-  });
+  LokeyLoaderJson({required this.assetPath});
 
   @override
   Future<Map<String, dynamic>> loadMapForLocale(Locale locale) async {
