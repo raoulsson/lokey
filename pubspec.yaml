@@ -3,7 +3,7 @@ description: >-
   Low-key localization for Flutter: dot-notation keys, {{param}} interpolation,
   pluralization, pluggable loaders and reactive locale switching. No codegen.
 
-version: 1.6.1
+version: 1.7.0
 
 homepage: https://github.com/raoulsson/lokey
 repository: https://github.com/raoulsson/lokey
@@ -11,8 +11,8 @@ issue_tracker: https://github.com/raoulsson/lokey/issues
 # Spin-off of https://github.com/nombrekeff/klocalizations_flutter
 
 environment:
-  sdk: '>=3.7.0 <4.0.0'
-  flutter: '>=3.29.0'
+  sdk: '>=3.13.0 <4.0.0'
+  flutter: '>=3.47.0'
 
 platforms:
   android:
@@ -27,6 +27,10 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  # Where Material and Cupertino live since Flutter 3.47;
+  # package:flutter/material.dart is deprecated.
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.5
   # For CLDR pluralization and locale-aware date/number formatting. Matches the
   # version flutter_localizations already resolves, so it adds no new transitive.
   intl: ^0.20.2

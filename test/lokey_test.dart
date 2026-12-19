@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lokey/src/lokey.dart';
@@ -240,6 +241,73 @@ void main() {
       await kl.load();
       expect(kl.formatNumber(1234.5), '1,234.5');
       expect(kl.formatCurrency(1234.5, symbol: '\$'), '\$1,234.50');
+    });
+  });
+
+  group('strict mode says what is wrong with a key', () {
+    late Lokey kl;
+
+    setUp(() async {
+      kl = Lokey(
+        locale: const Locale('en'),
+        defaultLocale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        throwOnMissingTranslation: true,
+        loader: TestLoader({
+          'plain': 'Hello',
+          'counted': {'one': '{{count}} night', 'other': '{{count}} nights'},
+          'number': 3,
+        }),
+      );
+      await kl.load();
+    });
+
+    MissingTranslationException thrownBy(void Function() call) {
+      try {
+        call();
+      } on MissingTranslationException catch (e) {
+        return e;
+      }
+      fail('nothing was thrown');
+    }
+
+    test('an absent key is missing, not of a wrong kind', () {
+      final e = thrownBy(() => kl.translate('absent'));
+      expect(e.found, isNull);
+      expect(e.isWrongKind, isFalse);
+      expect(e.locale, const Locale('en'));
+      expect(e.toString(), contains('"absent" is missing in locale "en"'));
+    });
+
+    test('a plural call on a plain text names both kinds', () {
+      final e = thrownBy(() => kl.translatePlural('plain', 2));
+      expect(e.wanted, TranslationKind.branches);
+      expect(e.found, TranslationKind.text);
+      expect(e.isWrongKind, isTrue);
+      expect(e.toString(), contains('holds a plain text'));
+      expect(e.toString(), contains('read it with translate.'));
+    });
+
+    test('a plain call on plural forms points at translatePlural', () {
+      final e = thrownBy(() => kl.translate('counted'));
+      expect(e.wanted, TranslationKind.text);
+      expect(e.found, TranslationKind.branches);
+      expect(e.toString(), contains('translatePlural or translateSelect'));
+    });
+
+    test('a select call on a plain text is of a wrong kind too', () {
+      final e = thrownBy(() => kl.translateSelect('plain', 'male'));
+      expect(e.found, TranslationKind.text);
+    });
+
+    test('a value that is neither is named as such', () {
+      final e = thrownBy(() => kl.translate('number'));
+      expect(e.found, TranslationKind.other);
+    });
+
+    test('the old constructor still works and still names the key', () {
+      const e = MissingTranslationException('some.key');
+      expect(e.toString(), 'Key "some.key" is missing.');
     });
   });
 

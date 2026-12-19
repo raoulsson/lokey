@@ -218,12 +218,34 @@ class Lokey extends ChangeNotifier {
     if (value is! T &&
         fallbackToDefaultLocale &&
         !identical(_fallbackStrings, _localizedStrings)) {
-      value = _lookup(key, _fallbackStrings);
+      value = _lookup(key, _fallbackStrings) ?? value;
     }
     if (value is T) return value;
     _missingKeys.add(key);
     onMissingTranslation?.call(key, _locale);
     return null;
+  }
+
+  /// What to throw for [key] in strict mode after [_resolve] found no value
+  /// of the kind [wanted]: the key is absent, or it holds the other kind.
+  MissingTranslationException _unresolved(String key, TranslationKind wanted) {
+    var value = _lookup(key, _localizedStrings);
+    if (value == null &&
+        fallbackToDefaultLocale &&
+        !identical(_fallbackStrings, _localizedStrings)) {
+      value = _lookup(key, _fallbackStrings);
+    }
+    return MissingTranslationException(
+      key,
+      locale: _locale,
+      wanted: wanted,
+      found: switch (value) {
+        null => null,
+        String() => TranslationKind.text,
+        Map() => TranslationKind.branches,
+        _ => TranslationKind.other,
+      },
+    );
   }
 
   /// Main method, given a [key] and a set of [params],
@@ -232,7 +254,9 @@ class Lokey extends ChangeNotifier {
     var translation = _resolve<String>(key);
 
     if (translation == null) {
-      if (throwOnMissingTranslation) throw MissingTranslationException(key);
+      if (throwOnMissingTranslation) {
+        throw _unresolved(key, TranslationKind.text);
+      }
       translation = key;
     }
 
@@ -263,7 +287,9 @@ class Lokey extends ChangeNotifier {
     final node = _resolve<Map>(key);
     final mergedParams = <String, dynamic>{'count': count, ...?params};
     if (node == null) {
-      if (throwOnMissingTranslation) throw MissingTranslationException(key);
+      if (throwOnMissingTranslation) {
+        throw _unresolved(key, TranslationKind.branches);
+      }
       return interpolate(key, params: mergedParams);
     }
     final result = Intl.plural(
@@ -293,7 +319,9 @@ class Lokey extends ChangeNotifier {
   }) {
     final node = _resolve<Map>(key);
     if (node == null) {
-      if (throwOnMissingTranslation) throw MissingTranslationException(key);
+      if (throwOnMissingTranslation) {
+        throw _unresolved(key, TranslationKind.branches);
+      }
       return params != null ? interpolate(key, params: params) : key;
     }
     final value = (node[choice] ?? node['other']);
@@ -305,20 +333,18 @@ class Lokey extends ChangeNotifier {
   /// or a full skeleton; defaults to the locale's short date. Relies on the
   /// date-symbol data initialised by the app's localization delegates.
   String formatDate(DateTime date, {String? pattern}) {
-    final format =
-        pattern != null
-            ? DateFormat(pattern, _locale.toString())
-            : DateFormat.yMd(_locale.toString());
+    final format = pattern != null
+        ? DateFormat(pattern, _locale.toString())
+        : DateFormat.yMd(_locale.toString());
     return format.format(date);
   }
 
   /// Formats [number] for the current locale. Pass an ICU number [pattern], or
   /// omit for the locale's default decimal grouping.
   String formatNumber(num number, {String? pattern}) {
-    final format =
-        pattern != null
-            ? NumberFormat(pattern, _locale.toString())
-            : NumberFormat.decimalPattern(_locale.toString());
+    final format = pattern != null
+        ? NumberFormat(pattern, _locale.toString())
+        : NumberFormat.decimalPattern(_locale.toString());
     return format.format(number);
   }
 
@@ -377,8 +403,9 @@ class Lokey extends ChangeNotifier {
 
     if (generation != _loadGeneration) return false;
     _localizedStrings = jsonMap.map(_mapEntry);
-    _fallbackStrings =
-        fallbackMap != null ? fallbackMap.map(_mapEntry) : _localizedStrings;
+    _fallbackStrings = fallbackMap != null
+        ? fallbackMap.map(_mapEntry)
+        : _localizedStrings;
     return true;
   }
 
@@ -386,13 +413,67 @@ class Lokey extends ChangeNotifier {
       MapEntry(key, value);
 }
 
+/// What a translation file holds at a key.
+enum TranslationKind {
+  /// A plain text, read with [Lokey.translate].
+  text('a plain text', 'translate'),
+
+  /// A map of branches (plural forms, or the choices of a select), read with
+  /// [Lokey.translatePlural] or [Lokey.translateSelect].
+  branches('a map of branches', 'translatePlural or translateSelect'),
+
+  /// Neither: a number, a list, a boolean.
+  other('neither a text nor a map', null);
+
+  const TranslationKind(this.words, this.readWith);
+
+  /// The kind in the words of an error message.
+  final String words;
+
+  /// The method that reads this kind, null where none does.
+  final String? readWith;
+}
+
+/// Thrown in strict mode (`throwOnMissingTranslation`) when a key cannot be
+/// read: it is absent, or it holds another kind of value than the call
+/// reads. [found] tells the two apart.
 class MissingTranslationException implements Exception {
   final String key;
-  const MissingTranslationException(this.key);
+
+  /// The locale the key was looked up in, null when not recorded.
+  final Locale? locale;
+
+  /// What the call needed, null when not recorded.
+  final TranslationKind? wanted;
+
+  /// What the file holds at [key]; null when the key is absent.
+  final TranslationKind? found;
+
+  const MissingTranslationException(
+    this.key, {
+    this.locale,
+    this.wanted,
+    this.found,
+  });
+
+  /// True when the key exists and holds the wrong kind of value: the call,
+  /// not the translation file, is what needs to change (or the other way).
+  bool get isWrongKind => found != null;
 
   @override
-  String toString() =>
-      'Key "$key" is not a string or is missing, make sure keys point to a string.';
+  String toString() {
+    final String where = locale == null ? '' : ' in locale "$locale"';
+    final TranslationKind? found = this.found;
+    final TranslationKind? wanted = this.wanted;
+    if (found == null) {
+      return 'Key "$key" is missing$where'
+          '${wanted == null ? '' : ': the call needs ${wanted.words}'}.';
+    }
+    final String? readWith = found.readWith;
+    return 'Key "$key"$where holds ${found.words}'
+        '${wanted == null ? '' : ' where the call needs ${wanted.words}'}'
+        '${readWith == null ? '' : ': read it with $readWith'}.';
+  }
 }
 
 /// Inherited widget that exposes a [Lokey] instance to its descendants

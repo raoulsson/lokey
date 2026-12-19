@@ -6,6 +6,18 @@
 > `Lokey`, `KLocalizationsScope` → `LokeyScope`); `LocalizedText` and `LanguageSelector` are
 > unchanged. Older entries below describe releases under the previous name.
 
+## 1.7.0
+
+Found while putting an app into 54 languages. No call needs to change; the Flutter floor rises.
+
+* **Flutter 3.47 or newer is required** (Dart 3.13). `package:flutter/material.dart` is deprecated since Flutter 3.47, and `LocalizedText`, `LanguageSelector` and the re-exported `GlobalMaterialLocalizations` / `GlobalCupertinoLocalizations` came from it. They now come from `material_ui` and `cupertino_ui`, which are new dependencies. An app on an older Flutter keeps resolving 1.6.1.
+* **`LokeyLoaderJson` tells apart two locales that share a language code.** It read `{languageCode}.json` and nothing else, so `zh_Hans` and `zh_Hant`, or `pt_PT` and `pt_BR`, could not each have a file. It now takes the most specific file that exists: `{language}_{script}_{country}.json`, then `{language}_{script}.json`, then `{language}_{country}.json`, then `{language}.json`. An app with only `{languageCode}.json` files gets the same file as before. `LokeyLoaderJson.fileNamesFor(locale)` returns the names in the order tried, and an optional `bundle` replaces the app's own (for tests).
+* **`MissingTranslationException` says what is wrong.** It reported "is not a string or is missing" for both. It now carries `locale`, `wanted` and `found` (a `TranslationKind`: `text`, `branches` or `other`), and `isWrongKind` is true when the key exists but holds the other kind. A `translatePlural` on a plain text reads: `Key "x" in locale "de" holds a plain text where the call needs a map of branches: read it with translate.` The one-argument constructor still works.
+* **A call that reads the wrong kind is caught in strict mode with that message**: `translate` on a map of plural forms, `translatePlural` or `translateSelect` on a plain text.
+* **`LokeyLoader` has a const constructor**, so a loader without state can be const, and `LokeyLoaderJson` is.
+* Per-key fallback: a key that holds the wrong kind in the current locale and is absent from the default locale is no longer reported as absent.
+* Example: moved to `material_ui`; the counter smoke test left from the project template, which tested a counter the example never had, is removed.
+
 ## 1.6.1
 
 * Code formatted with `dart format`. No API change.

@@ -52,7 +52,7 @@ Relative to the original `0.0.8`:
 
 ```yaml
 dependencies:
-  lokey: ^1.6.1
+  lokey: ^1.7.0
 ```
 
 Declare your translations directory as an asset (must match `localizationsAssetsPath`):
@@ -67,7 +67,9 @@ flutter:
 
 ### 1. Create translation files
 
-One JSON file per language, named `{languageCode}.json`, under `assets/translations` (by default):
+One JSON file per language, named `{languageCode}.json`, under `assets/translations` (by default). Two
+locales that share a language code each get their own by adding the script or the country
+(`zh_Hant.json`, `pt_BR.json`): the most specific file that exists is taken.
 
 ```json
 // assets/translations/en.json
@@ -279,7 +281,8 @@ final untranslated = Lokey.of(context)!.missingKeys;
 
 ## 🔌 Custom loaders
 
-The default `LokeyLoaderJson` reads `{assetsPath}/{languageCode}.json`. Implement
+The default `LokeyLoaderJson` reads the most specific of `{language}_{script}_{country}.json`,
+`{language}_{script}.json`, `{language}_{country}.json` and `{language}.json` under `{assetsPath}`. Implement
 `LokeyLoader` to load from anywhere — an HTTP endpoint, a database, an over-the-air bundle:
 
 ```dart
@@ -353,7 +356,7 @@ optional `_config.textDirection` key controls RTL/LTR:
 | `LanguageSelector` | Dropdown of supported languages. |
 | `LokeyLoader` / `LokeyLoaderJson` | Loader interface and the default JSON-asset implementation. |
 | `LokeyScope` | `InheritedNotifier` for manual / Riverpod integration. |
-| `MissingTranslationException` | Thrown when `throwOnMissingTranslation` is set and a key is missing. |
+| `MissingTranslationException` | Thrown when `throwOnMissingTranslation` is set and a key is missing or holds the wrong kind of value; `found` and `isWrongKind` tell the two apart. |
 
 ## 🧪 Example
 
